@@ -7,7 +7,7 @@
 
 | الملف | الغرض |
 |---|---|
-| `capacitor.config.json` | هوية التطبيق `com.rajaxdx.englishstars` والاسم «نجوم الإنجليزي» |
+| `capacitor.config.json` | هوية التطبيق `com.englishstars.app` والاسم «نجوم الإنجليزي» |
 | `ios/` | مشروع Xcode: iPhone فقط، عمودي، عربي، توقيع يدوي لـ`English Stars AppStore` |
 | `ios/App/App/AppDelegate.swift` | الصوت يعمل حتى لو زر الصامت مفعّل (النطق هو محتوى التطبيق) |
 | `ios/App/App/Info.plist` | لغة عربية، arm64، إقرار التشفير (لا سؤال امتثال في كل رفعة) |
@@ -34,14 +34,14 @@
 ## الخطوات المتبقية (في حسابك)
 
 ### ١. معرّف التطبيق وملف التزويد
-- developer.apple.com ← Identifiers ← **+** ← App IDs ← Bundle ID: `com.rajaxdx.englishstars` (بلا Capabilities إضافية)
+- developer.apple.com ← Identifiers ← **+** ← App IDs ← Bundle ID: `com.englishstars.app` (بلا Capabilities إضافية)
 - Profiles ← **+** ← **App Store Connect** ← المعرّف أعلاه ← شهادة **Apple Distribution** الموجودة (نفس شهادة «تحدي رجا») ← الاسم بالضبط: **`English Stars AppStore`**
 - نزّل الملف `.mobileprovision`.
 
 > يمكن تنفيذ هذه الخطوة آلياً بمفتاح API الموجود — اطلبها من Claude.
 
 ### ٢. أنشئ التطبيق في App Store Connect
-My Apps ← **+** ← New App: iOS · الاسم `نجوم الإنجليزي` · العربية · Bundle ID `com.rajaxdx.englishstars` · SKU `englishstars`.
+My Apps ← **+** ← New App: iOS · الاسم `نجوم الإنجليزي` · العربية · Bundle ID `com.englishstars.app` · SKU `englishstars`.
 (آبل لا تسمح بإنشاء التطبيق عبر الـAPI، فهذه يدوية.)
 
 ### ٣. الأسرار الثمانية في مستودع english-stars

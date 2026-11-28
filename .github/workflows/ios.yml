@@ -193,7 +193,7 @@ jobs:
             <key>signingCertificate</key><string>Apple Distribution</string>
             <key>provisioningProfiles</key>
             <dict>
-              <key>com.rajaxdx.englishstars</key><string>$PROFILE_NAME</string>
+              <key>com.englishstars.app</key><string>$PROFILE_NAME</string>
             </dict>
           </dict>
           </plist>

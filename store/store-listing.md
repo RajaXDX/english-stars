@@ -6,7 +6,7 @@
 
 | الحقل | القيمة |
 |---|---|
-| **Bundle ID** | `com.rajaxdx.englishstars` |
+| **Bundle ID** | `com.englishstars.app` |
 | **SKU** | `englishstars` |
 | **اللغة الأساسية** | العربية |
 | **الفئة الأساسية** | Education (التعليم) |
