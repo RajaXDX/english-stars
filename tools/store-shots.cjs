@@ -35,6 +35,26 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         await page.evaluate(h => { location.hash = h; }, hash);
         await sleep(900);
         if (prep) { await page.evaluate(prep); await sleep(900); }
+        // أسماء الكتب علامات تجارية لناشرين آخرين: لا تظهر في لقطات المتجر
+        const left = await page.evaluate(() => {
+          const re = /\s*(?:·\s*)?(?:كتاب\s*)?(?:Top Goal|We Can!?|Super Goal|Mega Goal)\s*[\d.]*\s*(?:·\s*)?/g;
+          const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          for (let n; (n = w.nextNode());) if (re.test(n.nodeValue)) { re.lastIndex = 0; n.nodeValue = n.nodeValue.replace(re, " ").trim(); }
+          for (const el of document.querySelectorAll("*")) if (!el.children.length && /^[\s·]*$/.test(el.textContent) && /·/.test(el.textContent)) el.textContent = "";
+          // بقايا الفواصل حول الاسم المحذوف: «كتاب ·» و«الرابع الابتدائي ·»
+          const blank = x => !x || !x.textContent.trim();
+          const w2 = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          for (let n; (n = w2.nextNode());) {
+            let v = n.nodeValue;
+            if (/^\s*كتاب\s*$/.test(v) && blank(n.nextSibling)) v = "";
+            if (blank(n.previousSibling) && n.previousSibling) v = v.replace(/^\s*(?:كتاب\s*)?·\s*/, "");
+            if (blank(n.nextSibling)) v = v.replace(/\s*·\s*$/, "");
+            v = v.replace(/^\s*كتاب\s*·\s*/, "");
+            if (v !== n.nodeValue) n.nodeValue = v;
+          }
+          return /Top Goal|We Can|Super Goal|Mega Goal/.test(document.body.innerText);
+        });
+        if (left) throw new Error(`book name still visible in ${n}`);
         await page.evaluate(() => document.fonts.ready);
         await page.screenshot({ path: path.join(OUT, d.tag, `${n}.png`) });
         console.log(d.tag, n);
