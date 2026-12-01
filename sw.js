@@ -2,13 +2,13 @@
    - كل ملفات التطبيق وبيانات الصفوف الـ12 تُحفظ عند التثبيت، فتعمل كل الوحدات دون إنترنت.
    - عند توفر الاتصال تُطلب النسخة المنشورة أولاً (حتى لا تختلط ملفات قديمة بجديدة)، ومن الحفظ عند الانقطاع أو البطء.
    - عند نشر نسخة جديدة: غيّر VERSION، فيظهر للطالب زر «تحديث الآن». */
-const VERSION = "v13-2026-12-01";
+const VERSION = "v14-2026-12-dictation";
 const CACHE = "nujoom-" + VERSION;
 const FONTS = "nujoom-fonts";
 const AUDIO = "nujoom-audio";   /* ملفات النطق: تُحفظ عند أول تشغيل ولا تُحذف مع التحديثات */
 const PAGES = ["index.html", "parent.html", "privacy.html"];
 const CORE = [
-  "./", "index.html", "privacy.html", "offline.html", "css/app.css", "css/welcome.css", "js/icons.js", "js/store.js", "js/core.js", "js/shell.js", "js/pages/welcome.js", "js/pages/home.js", "js/pages/learn.js", "js/pages/unit.js", "js/quiz.js", "js/pages/practice.js", "js/pages/profile.js", "js/pages/parent.js", "js/main.js", "js/narration-text.js", "js/narration.js", "audio/manifest.js", "manifest.webmanifest", "parent.html", "js/parent-main.js",
+  "./", "index.html", "privacy.html", "offline.html", "css/app.css", "css/welcome.css", "js/icons.js", "js/store.js", "js/core.js", "js/shell.js", "js/pages/welcome.js", "js/pages/home.js", "js/pages/learn.js", "js/pages/unit.js", "js/quiz.js", "js/handwriting.js", "js/pages/practice.js", "js/pages/profile.js", "js/pages/parent.js", "js/main.js", "js/narration-text.js", "js/narration.js", "audio/manifest.js", "manifest.webmanifest", "parent.html", "js/parent-main.js",
   "icons/logo.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png",
   ...Array.from({ length: 12 }, (_, i) => `data/g${i + 1}.js`)
 ];

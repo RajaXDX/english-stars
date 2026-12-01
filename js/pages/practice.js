@@ -50,6 +50,7 @@ function renderChallenges() {
     <h1 class="h2">التحديات</h1>
     <a class="card link review-card" href="#review"><span class="ic" aria-hidden="true">${icon("repeat")}</span><div><b>مراجعة الكلمات</b><p class="small muted">${due ? `${due} ${due === 1 ? "كلمة مستحقة" : "كلمات مستحقة"} اليوم` : allR ? "لا شيء مستحق اليوم" : "تظهر هنا الكلمات التي تخطئ فيها"}</p></div><span aria-hidden="true">←</span></a>
     <a class="card link" href="#big/${g.id}"><span class="ic" aria-hidden="true">${icon("trophy")}</span><div><b>التحدي الكبير: ${g.ar}</b><p class="small muted">15 سؤالاً من كل الوحدات</p></div>${starsHtml(Store.getStars(g.id + "-all", "wquiz"), 3)}</a>
+    <a class="card link" href="#write/${g.id}"><span class="ic" aria-hidden="true">${icon("pencil")}</span><div><b>الإملاء بخط اليد</b><p class="small muted">${T("اسمع الكلمة واكتبها", "اسمعي الكلمة واكتبيها")} رسماً</p></div><span aria-hidden="true">←</span></a>
     <section><h2 class="h3">تحديات ${T("تنتظرك", "تنتظرك")} في ${g.ar}</h2>
       <ul class="list cards-list">${pending.slice(0, 8).map(({ u, s }) => `<li><a class="card link" href="#${stepRoute(g, u, s)}" style="--c:var(--c${u.c});--t:var(--t${u.c})"><span class="unum">${esc(u.num)}</span><div><b>${STEP_META[s].t}</b><p class="small muted">${en(u.en)}</p></div>${starsHtml(Store.getStars(u.key, s), 3)}</a></li>`).join("") || `<li class="muted">${icon("party-popper")} ${T("حصلت", "حصلتِ")} على كل النجوم في ${g.ar}!</li>`}</ul></section>
   </div>`;

@@ -19,7 +19,7 @@ function renderUnit(g, u) {
       <li class="grp"><span class="n">1</span><ul>${item("words")}</ul></li>
       <li class="grp"><span class="n">2</span><ul>${item("listen")}</ul></li>
       <li class="grp"><span class="n">3</span><ul>${item("grammar")}</ul></li>
-      <li class="grp"><span class="n">4</span><ul>${item("wquiz")}${item("spell")}${item("gquiz")}</ul></li>
+      <li class="grp"><span class="n">4</span><ul>${item("wquiz")}${item("spell")}${u.words.some(WRITE_OK) ? item("write") : ""}${item("gquiz")}</ul></li>
       <li class="grp"><span class="n">5</span><ul>${item("summary")}</ul></li>
     </ol>
     <a class="btn primary block" href="#${stepRoute(g, u, next)}">${next === "summary" ? "عرض النتيجة" : T("ابدأ: ", "ابدئي: ") + STEP_META[next].t} ←</a>
@@ -55,6 +55,10 @@ function renderStep(g, u, step, token) {
   if (step === "spell") return runQuiz(pane, token, {
     title: "التهجئة", intro: `${T("رتّب", "رتّبي")} الحروف ${T("لتكتب", "لتكتبي")} الكلمة. لك ثلاث محاولات لكل كلمة، وزر «ساعدني» يضع الحرف التالي.`,
     qs: spellQs(g, u), kind: "spell", unit: { g, u }, step: "spell", starKey: u.key, back: `u/${g.id}/${u.id}`
+  });
+  if (step === "write") return runQuiz(pane, token, {
+    title: "الإملاء بخط اليد", intro: WRITE_INTRO(),
+    qs: writeQs(u.words.map(w => ({ g, u, w }))), kind: "write", unit: { g, u }, step: "write", back: `u/${g.id}/${u.id}`
   });
   if (step === "gquiz") return runQuiz(pane, token, {
     title: "تحدي القواعد", intro: `${T("اختر", "اختاري")} الكلمة المناسبة للفراغ في كل جملة. ${T("راجع", "راجعي")} القاعدة قبل البدء إن ${T("احتجت", "احتجتِ")}.`,

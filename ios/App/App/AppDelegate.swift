@@ -3,6 +3,7 @@ import AVFoundation
 import Capacitor
 import WebKit
 import Security
+import Vision
 
 /// نسخة ثانية من تقدّم الطالب في Keychain: تبقى بعد حذف التطبيق، وترجع عند تثبيته من جديد على نفس الجهاز.
 /// ThisDeviceOnly: لا تغادر الجهاز ولا تُرفع إلى iCloud.
@@ -33,8 +34,62 @@ enum ProgressBackup {
     }
 }
 
+/// يقرأ ضربات القلم كنص إنجليزي على الجهاز (Vision). بلا تصحيح لغوي، حتى لا يصحّح خطأ الطالب الإملائي.
+enum HandwritingReader {
+    static func read(_ body: Any, done: @escaping ([String]) -> Void) {
+        guard let dict = body as? [String: Any],
+              let w = (dict["w"] as? NSNumber)?.doubleValue, let h = (dict["h"] as? NSNumber)?.doubleValue,
+              w > 10, h > 10, w < 4000, h < 4000,
+              let strokes = dict["strokes"] as? [[[NSNumber]]], !strokes.isEmpty,
+              let image = render(strokes, CGSize(width: w, height: h)) else { return done([]) }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let request = VNRecognizeTextRequest()
+            request.recognitionLevel = .accurate
+            request.usesLanguageCorrection = false
+            request.recognitionLanguages = ["en-US"]
+            try? VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
+            let lines = ((request.results as? [VNRecognizedTextObservation]) ?? [])
+                .sorted { $0.boundingBox.minX < $1.boundingBox.minX }
+            var texts: [String] = []
+            if lines.count == 1 {
+                texts = lines[0].topCandidates(3).map { $0.string }
+            } else if lines.count > 1 {
+                texts = [lines.compactMap { $0.topCandidates(1).first?.string }.joined()]
+            }
+            DispatchQueue.main.async { done(texts) }
+        }
+    }
+
+    private static func render(_ strokes: [[[NSNumber]]], _ size: CGSize) -> CGImage? {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+            UIColor.white.setFill()
+            ctx.fill(CGRect(origin: .zero, size: size))
+            UIColor.black.setStroke()
+            UIColor.black.setFill()
+            for stroke in strokes {
+                let pts = stroke.compactMap { $0.count == 2 ? CGPoint(x: $0[0].doubleValue, y: $0[1].doubleValue) : nil }
+                guard let first = pts.first else { continue }
+                if pts.count == 1 {
+                    UIBezierPath(arcCenter: first, radius: 3.2, startAngle: 0, endAngle: .pi * 2, clockwise: true).fill()
+                    continue
+                }
+                let path = UIBezierPath()
+                path.lineWidth = 5
+                path.lineCapStyle = .round
+                path.lineJoinStyle = .round
+                path.move(to: first)
+                pts.dropFirst().forEach { path.addLine(to: $0) }
+                path.stroke()
+            }
+        }.cgImage
+    }
+}
+
 /// js/store.js يقرأ window.__NUJOOM_BACKUP إذا كان تخزينه فارغاً، ويرسل كل حفظ عبر nujoomBackup.
-class MainViewController: CAPBridgeViewController, WKScriptMessageHandler {
+class MainViewController: CAPBridgeViewController, WKScriptMessageHandler, WKScriptMessageHandlerWithReply {
     private let queue = DispatchQueue(label: "com.englishstars.backup")
 
     override func capacitorDidLoad() {
@@ -45,6 +100,13 @@ class MainViewController: CAPBridgeViewController, WKScriptMessageHandler {
             ucc.addUserScript(WKUserScript(source: "window.__NUJOOM_BACKUP = \(literal)[0];", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
         ucc.add(self, name: "nujoomBackup")
+        ucc.addScriptMessageHandler(self, contentWorld: .page, name: "nujoomRead")
+    }
+
+    /// js/handwriting.js يرسل ضربات الإملاء وينتظر ما قُرئ منها
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+        guard message.name == "nujoomRead", message.frameInfo.isMainFrame else { return replyHandler([String](), nil) }
+        HandwritingReader.read(message.body) { replyHandler($0, nil) }
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {

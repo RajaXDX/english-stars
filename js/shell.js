@@ -49,6 +49,7 @@ function route() {
         return renderStep(g, u, parts[3], token);
       }
       case "big": { const g = gradeById(parts[1]) || gradeById(p.grade); return renderBig(g, token); }
+      case "write": return renderDictation(gradeById(parts[1]) || gradeById(p.grade), token);
       case "review": return renderReview(parts[1] || "", token);
       case "challenges": return renderChallenges();
       case "awards": return renderAwards();

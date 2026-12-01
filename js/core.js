@@ -40,6 +40,7 @@ const STEP_META = {
   grammar: { n: 3, t: "القاعدة",             icon: "pencil-ruler", d: "شرح القاعدة وأمثلة مسموعة" },
   wquiz:   { n: 4, t: "تحدي الكلمات",        icon: "bullseye-arrow", d: "صور ومعانٍ واستماع" },
   spell:   { n: 4, t: "التهجئة",             icon: "alphabetical-variant", d: "رتّب الحروف لتكتب الكلمة" },
+  write:   { n: 4, t: "الإملاء بخط اليد",    icon: "pencil", d: "اسمع الكلمة واكتبها رسماً بيدك" },
   gquiz:   { n: 4, t: "تحدي القواعد",        icon: "puzzle", d: "اختر الكلمة المناسبة للفراغ" },
   summary: { n: 5, t: "النتيجة والمراجعة",   icon: "flag-checkered", d: "نجومك وما يحتاج مراجعة" }
 };
