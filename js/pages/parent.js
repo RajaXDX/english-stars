@@ -31,13 +31,32 @@ function parentSnap(p) {
 }
 const b64e = s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const b64d = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)));
-function parentLink(p) { return new URL("parent.html", IS_APP ? SITE_URL : location.href).href.split("#")[0] + "#parent/add/" + b64e(JSON.stringify(parentSnap(p))); }
+/* الوحدات التي لم تبدأ لا تُكتب في الرابط فيقصر؛ readSnap يعيدها أصفاراً */
+function parentLink(p) {
+  const s = parentSnap(p); s.u = s.u.filter(x => x[1] || x[2]);
+  return new URL("parent.html", IS_APP ? SITE_URL : location.href).href.split(/[?#]/)[0] + "#parent/add/" + b64e(JSON.stringify(s));
+}
 function readSnap(str) {
   try {
-    const s = JSON.parse(b64d(str));
-    if (s && s.v === 1 && /^[A-Z0-9]{6}$/.test(s.c) && Array.isArray(s.u) && Array.isArray(s.r)) return s;
+    /* يقبل الرابط كاملاً أو جزأه الأخير، حتى لو لُصق مع أسطر أو مسافات */
+    const raw = String(str).replace(/\s+/g, "").split("parent/add/").pop().replace(/[^A-Za-z0-9_-].*$/, "");
+    return cleanSnap(JSON.parse(b64d(raw)));
   } catch (e) {}
   return null;
+}
+/* الرابط مدخل غير موثوق: كل قيمة تُعرض تُحوَّل لنوعها */
+function cleanSnap(s) {
+  if (!s || s.v !== 1 || !/^[A-Z0-9]{6}$/.test(s.c) || !Array.isArray(s.u) || !Array.isArray(s.r)) return null;
+  const n = x => Math.max(0, Math.min(99999, Math.floor(Number(x)) || 0));
+  const g = gradeById(String(s.gr)); if (!g) return null;
+  const u = s.u.slice(0, 400).filter(x => Array.isArray(x) && /^g\d{1,2}-\w{1,12}$/.test(x[0])).map(x => [String(x[0]), Math.min(6, n(x[1])), Math.min(9, n(x[2]))]);
+  const got = new Map(u.map(x => [x[0], x]));
+  const at = Number(s.at);
+  return { v: 1, c: String(s.c), n: String(s.n || "").slice(0, 20), s: s.s === "f" ? "f" : "m", gr: g.id, at: at > 0 && at < 4e12 ? at : Date.now(),
+    t: n(s.t), wl: n(s.wl), la: /^\d{4}-\d\d-\d\d$/.test(s.la) ? String(s.la) : "", d14: n(s.d14), wa: n(s.wa), wg: n(s.wg), b: n(s.b),
+    wk: (Array.isArray(s.wk) ? s.wk : []).slice(0, 7).map(Boolean),
+    u: [...g.units.map(x => got.get(x.key) || [x.key, 0, 0]), ...u.filter(x => !x[0].startsWith(g.id + "-"))],
+    r: s.r.slice(0, 15).filter(x => Array.isArray(x) && WORD_INDEX[x[0]]).map(x => [String(x[0]), n(x[1])]) };
 }
 const showCode = c => c ? c.slice(0, 3) + "-" + c.slice(3) : "";
 const kidName = s => s.n || (s.s === "f" ? "الطالبة" : "الطالب");
@@ -47,11 +66,13 @@ const arDate = (d, opt = { weekday: "long", day: "numeric", month: "long" }) => 
 function parentKids() {
   const live = Store.linked().map(p => ({ live: true, id: p.id, snap: parentSnap(p) }));
   const codes = new Set(live.map(k => k.snap.c));
-  const shared = Object.values(Store.parent.snaps || {}).filter(s => !codes.has(s.c)).map(s => ({ live: false, id: s.c, snap: s }));
+  const shared = Object.values(Store.parent.snaps || {}).map(cleanSnap).filter(s => s && !codes.has(s.c)).map(s => ({ live: false, id: s.c, snap: s }));
   return [...live, ...shared];
 }
 
 /* ---------------- الصفحة الرئيسية لولي الأمر ---------------- */
+const BAD_LINK = "الرابط ناقص أو غير صالح. اطلب من الطالب إرساله مرة ثانية من «ملفي» ← «إرسال التقرير لولي الأمر»، أو انسخ الرابط كاملاً والصقه هنا.";
+function showBadLink() { const m = $("#plMsg"); m.className = "small bad-text"; m.textContent = BAD_LINK; $("#plForm").scrollIntoView({ block: "center" }); }
 function renderParent() {
   chrome({ title: "ولي الأمر", hideNav: true });
   applyStage(null);
@@ -72,6 +93,12 @@ function renderParent() {
       <details class="small muted"><summary>الطالب يستخدم جهازاً آخر؟</summary>
         <p>الرمز يعمل مباشرة إذا كان ملف الطالب على هذا الجهاز. إذا كان على جهاز آخر: من جهاز الطالب افتح «ملفي» ← «إرسال التقرير لولي الأمر»، وأرسل الرابط لك (واتساب مثلاً)، ثم افتحه هنا. لتحديث التقرير يرسل الرابط مرة أخرى.</p></details>
     </section>
+    <section class="card form" aria-labelledby="plH"><h2 class="h3" id="plH">عندك رابط تقرير؟</h2>
+      <form id="plForm" class="link-form" novalidate>
+        <label class="field" for="plLink">الصق الرابط كاملاً هنا<input id="plLink" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" dir="ltr" placeholder="https://…"></label>
+        <button class="btn primary" type="submit">فتح التقرير</button>
+      </form>
+      <p class="small" id="plMsg" aria-live="polite"></p></section>
     <section class="card"><h2 class="h3">${icon("account")} بياناتي</h2>
       <label class="field" for="pnName">اسمك <small>(اختياري)</small><input id="pnName" maxlength="20" autocomplete="off" value="${esc(name)}"></label>
       <div class="actions tight"><button class="btn ghost sm" id="pnSave">حفظ</button></div></section>
@@ -90,6 +117,11 @@ function renderParent() {
       : "ما لقينا ملف طالب بهذا الرمز على هذا الجهاز. إذا كان الطالب على جهاز آخر، اطلب منه «رابط التقرير».";
   };
   $("#lkCode").oninput = e => { const c = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6); e.target.value = c.length > 3 ? c.slice(0, 3) + "-" + c.slice(3) : c; };
+  $("#plForm").onsubmit = e => {
+    e.preventDefault();
+    const v = $("#plLink").value;
+    if (readSnap(v)) receiveParentLink(v); else showBadLink();
+  };
   $("#pnSave").onclick = () => { Store.setParentName($("#pnName").value.trim()); toast("تم الحفظ"); renderParent(); };
   $("#toStudent").onclick = () => { Store.setMode("student"); };
   app.querySelectorAll("[data-unlink]").forEach(b => b.onclick = () => {
@@ -155,11 +187,11 @@ function renderParentReport(id) {
 function receiveParentLink(str) {
   const s = readSnap(str);
   history.replaceState(null, "", "#parent");
-  if (!s) { Store.setMode("parent"); toast("الرابط غير صالح أو ناقص"); return renderParent(); }
+  if (!s) { Store.setMode("parent"); renderParent(); return showBadLink(); }
   const mine = Store.profiles().find(p => p.code === s.c);
-  if (mine) { Store.setMode("parent"); const r = Store.linkByCode(s.c); toast(r.error === "already" ? "هذا الطالب مرتبط من قبل" : `تم ربط ${kidName(s)}`); return renderParent(); }
+  if (mine) { Store.setMode("parent"); const r = Store.linkByCode(s.c); toast(r.error === "already" ? "هذا الطالب مرتبط من قبل" : `تم ربط ${kidName(s)}`); return go("parent/r/" + mine.id); }
   const had = Store.parent.snaps && Store.parent.snaps[s.c];
   Store.saveSnap(s); Store.setMode("parent");
   toast(had ? `تم تحديث تقرير ${kidName(s)}` : `تمت إضافة ${kidName(s)}`);
-  renderParent();
+  go("parent/r/" + s.c);                             // التقرير نفسه مباشرة
 }

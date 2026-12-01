@@ -33,7 +33,9 @@ function renderWelcome(editing) {
           <span class="txt"><b>طالب / طالبة</b><small>أتعلّم الكلمات والقواعد وأجمع النجوم</small></span></button>
         <button type="button" class="ob-lang ob-role parent" data-role="parent"><span class="mark" aria-hidden="true">${icon("human-male-female-child")}</span>
           <span class="txt"><b>ولي أمر</b><small>أتابع تقدم ابني أو بنتي برمز الطالب</small></span></button>
-      </div></section>`;
+      </div>
+      <button type="button" class="btn ghost block" id="obRestore">عندي نسخة محفوظة من تقدمي</button></section>`;
+    $("#obRestore").onclick = pickBackup;
     app.querySelector('[data-role="student"]').onclick = () => { Store.setMode("student"); st.step = 2; draw(); };
     app.querySelector('[data-role="parent"]').onclick = () => { Store.setMode("parent"); location.href = "parent.html#parent"; };
     focusMain();

@@ -113,7 +113,7 @@ function stepWords(g, u, shell) {
     const paintHeard = () => { $("#heard").textContent = `${T("سمعت", "سمعتِ")} ${heard.size} من ${u.words.length}`; };
     const mark = i => {
       heard.add(i); Store.learnWord(wordId(g, u, u.words[i])); paintHeard();
-      if (heard.size === u.words.length && Store.markDone(u.key, "words")) toast(icon("check-circle") + " أنهيت خطوة الكلمات");
+      if (heard.size === u.words.length && Store.markDone(u.key, "words")) toast("أنهيت خطوة الكلمات", 2600, "check-circle");
     };
     if (heard.size) paintHeard();
     cards.querySelectorAll(".wbtn").forEach(btn => btn.onclick = () => {

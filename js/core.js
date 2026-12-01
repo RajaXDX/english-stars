@@ -4,7 +4,12 @@
 /* داخل تطبيق iOS (Capacitor): لا عامل خدمة ولا «إضافة للشاشة الرئيسية»، وروابط المشاركة تشير للموقع المنشور */
 const IS_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const SITE_URL = "https://rajaxdx.github.io/english-stars/";
-if (IS_APP) document.documentElement.classList.add("native-app");
+if (IS_APP) {
+  document.documentElement.classList.add("native-app");
+  /* تطبيق لا صفحة ويب: بلا تكبير، فلا تنزاح الشاشة يميناً ويساراً بعد ضغطة مزدوجة */
+  const vp = document.querySelector('meta[name="viewport"]');
+  if (vp) vp.content += ", maximum-scale=1, user-scalable=no";
+}
 
 /* ---------------- البيانات ---------------- */
 const STAGES = [
@@ -65,8 +70,10 @@ function picHtml(w, cls = "") {
 }
 
 let toastT;
-function toast(msg, ms = 2600) {
-  const t = $("#toast"); t.textContent = msg; t.hidden = false;
+function toast(msg, ms = 2600, ic = "") {
+  const t = $("#toast"); t.textContent = (ic ? " " : "") + msg;      // النص قد يحوي اسماً كتبه المستخدم: لا innerHTML له
+  if (ic) t.insertAdjacentHTML("afterbegin", icon(ic));
+  t.hidden = false;
   clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, ms);
 }
 function banner(id, html, kind = "") {
@@ -133,7 +140,7 @@ function confetti() {
 }
 function celebrateBadges() {
   const fresh = Store.checkBadges();
-  if (fresh.length) { toast(`${icon("medal")} شارة جديدة: ${fresh.map(b => b.name).join("، ")}`, 3500); confetti(); }
+  if (fresh.length) { toast(`شارة جديدة: ${fresh.map(b => b.name).join("، ")}`, 3500, "medal"); confetti(); }
   updateStars();
 }
 function updateStars() { $("#totalStars").textContent = Store.profile() ? Store.totalStars() : 0; }

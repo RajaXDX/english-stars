@@ -37,7 +37,9 @@ function renderProfile() {
         : isIOS ? `<p class="small">في Safari: ${T("اضغط", "اضغطي")} زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».</p>`
         : `<p class="small">من قائمة المتصفح ${T("اختر", "اختاري")} «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</p>`}</section>`}
     <section class="card note-card"><h2 class="h3">${icon("lock")} أين يُحفظ تقدمك؟</h2>
-      <p class="small">على هذا الجهاز فقط، ${IS_APP ? "داخل التطبيق" : "داخل المتصفح"}. لا يوجد حساب ولا تُرسل أي بيانات. ${IS_APP ? `إذا ${T("حذفت", "حذفتِ")} التطبيق يضيع التقدم.` : `إذا ${T("مسحت", "مسحتِ")} بيانات المتصفح أو ${T("استخدمت", "استخدمتِ")} التصفح الخاص قد يضيع التقدم.`} المزامنة بين الأجهزة غير متاحة حالياً.</p>
+      ${Store.native ? `<p class="small">يُحفظ تلقائياً على هذا الجهاز، ويرجع حتى لو ${T("حذفت", "حذفتِ")} التطبيق ${T("وثبّتّه", "وثبّتّيه")} مرة ثانية على نفس الجهاز. لا يوجد حساب ولا تُرسل أي بيانات.</p>` : `<p class="small">على هذا الجهاز فقط، ${IS_APP ? "داخل التطبيق" : "داخل المتصفح"}. لا يوجد حساب ولا تُرسل أي بيانات. ${IS_APP ? `إذا ${T("حذفت", "حذفتِ")} التطبيق يضيع التقدم.` : `إذا ${T("مسحت", "مسحتِ")} بيانات المتصفح أو ${T("استخدمت", "استخدمتِ")} التصفح الخاص قد يضيع التقدم.`}</p>`}
+      <p class="small"><b>جهاز جديد؟</b> ${T("احفظ", "احفظي")} نسخة من تقدمك كملف، ثم ${T("استعدها", "استعيديها")} على الجهاز الآخر. الاستعادة تدمج التقدم ولا تمسح شيئاً.</p>
+      <div class="actions tight"><button type="button" class="btn primary sm" id="bkSave">حفظ نسخة</button><button type="button" class="btn ghost sm" id="bkLoad">استعادة نسخة</button></div>
       <p class="small"><a href="privacy.html">سياسة الخصوصية</a></p>
       <div id="delZone"><button class="btn danger sm" id="del">حذف بيانات هذا الطالب</button></div></section>
   </div>`;
@@ -48,6 +50,8 @@ function renderProfile() {
   app.querySelectorAll("[data-gap]").forEach(b => b.onclick = () => { Store.data.settings.gap = +b.dataset.gap; Store.save(); renderProfile(); });
   app.querySelectorAll("[data-theme-set]").forEach(b => b.onclick = () => { Store.setTheme(b.dataset.themeSet); renderProfile(); });
   wireSay(app);
+  $("#bkSave").onclick = saveBackup;
+  $("#bkLoad").onclick = pickBackup;
   $("#sendParent").onclick = async () => {
     const url = parentLink(p), title = `تقرير ${p.name || T("الطالب", "الطالبة")} في نجوم الإنجليزي`;
     try { if (navigator.share) { await navigator.share({ title, text: title, url }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
@@ -68,6 +72,31 @@ function renderProfile() {
     $("#delYes").onclick = () => { Store.removeProfile(p.id); toast("تم الحذف"); go(Store.profile() ? "home" : "welcome"); };
   };
   focusMain();
+}
+/* ---------------- النسخة الاحتياطية (ملف يحفظه المستخدم بنفسه) ---------------- */
+async function saveBackup() {
+  const name = `nujoom-${Store.dayKey()}.json`, text = Store.exportData();
+  const file = typeof File === "function" ? new File([text], name, { type: "application/json" }) : null;
+  const touch = IS_APP || matchMedia("(pointer: coarse)").matches;
+  if (touch && file && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return toast("احتفظ بالملف في مكان آمن، مثل «الملفات» أو واتساب"); }
+    catch (e) { if (e && e.name === "AbortError") return; }
+  }
+  if (IS_APP) return toast("تعذّر حفظ الملف على هذا الجهاز");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "application/json" })); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast("تم تنزيل ملف النسخة");
+}
+function pickBackup() {
+  const inp = document.createElement("input"); inp.type = "file"; inp.accept = ".json,application/json"; inp.hidden = true;
+  inp.onchange = () => { const f = inp.files && inp.files[0]; inp.remove(); if (f) loadBackup(f); };
+  document.body.appendChild(inp); inp.click();
+}
+async function loadBackup(f) {
+  let r = { error: "bad" };
+  try { if (f.size < 5e6) r = Store.importData(await f.text()); } catch (e) {}
+  if (r.error) return toast("هذا الملف ليس نسخة من نجوم الإنجليزي", 3500);
+  go("home"); toast("تمت استعادة التقدم", 3000, "check-circle");
 }
 function countStars(prof) { let t = 0; for (const k in prof.stars) for (const a in prof.stars[k]) t += prof.stars[k][a]; return t; }
 

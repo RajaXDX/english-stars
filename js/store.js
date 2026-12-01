@@ -1,15 +1,32 @@
 /* ============================================================
    Store — كل بيانات الطالب في مكان واحد.
-   التخزين الحالي: localStorage على الجهاز فقط.
+   التخزين: localStorage على الجهاز. داخل تطبيق iOS تُحفظ نسخة ثانية في Keychain الجهاز
+   (ios/App/App/AppDelegate.swift) فترجع بعد حذف التطبيق وإعادة تثبيته.
    لإضافة مزامنة سحابية لاحقاً: استبدل backend.read/backend.write
    بخدمة خلفية (مع بقاء localStorage نسخة احتياطية دون اتصال).
    ============================================================ */
 const Store = (() => {
   const KEY = "nujoom-v3";
   const backend = {
-    read(){ return localStorage.getItem(KEY); },
-    write(json){ localStorage.setItem(KEY, json); }
+    read(){
+      let raw = null, err = null;
+      try { raw = localStorage.getItem(KEY); } catch (e) { err = e; }
+      if (raw) return raw;
+      if (typeof window.__NUJOOM_BACKUP === "string") return window.__NUJOOM_BACKUP;
+      if (err) throw err;
+      return null;
+    },
+    write(json){ nativeBackup(json); localStorage.setItem(KEY, json); }
   };
+  /* نسخة Keychain: مجمّعة كل ثانية، وفوراً عند مغادرة التطبيق */
+  const nativeBridge = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.nujoomBackup;
+  let pending = null, pendingT = 0;
+  function flushNative() { clearTimeout(pendingT); pendingT = 0; if (pending !== null) { try { nativeBridge.postMessage(pending); } catch (e) {} pending = null; } }
+  function nativeBackup(json) { if (!nativeBridge) return; pending = json; if (!pendingT) pendingT = setTimeout(flushNative, 1000); }
+  if (nativeBridge) {
+    addEventListener("pagehide", flushNative);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) flushNative(); });
+  }
 
   const SCORED = ["wquiz", "spell", "gquiz"];
   const STEPS = ["words", "listen", "grammar", "wquiz", "spell", "gquiz"];
@@ -65,7 +82,7 @@ const Store = (() => {
     let fixed = false;
     for (const p of Object.values(data.profiles)) if (!p.code) { p.code = newCode(); fixed = true; }
     data.parent.links = data.parent.links.filter(id => data.profiles[id]);
-    if (fixed) save();
+    if (fixed || (raw && nativeBridge)) save();       // يكتب نسخة localStorage ونسخة Keychain معاً
   }
 
   /* نقل التقدم من النسخة السابقة (nujoom-v2) دون فقد النجوم */
@@ -112,7 +129,7 @@ const Store = (() => {
     delete data.profiles[id];
     data.parent.links = data.parent.links.filter(x => x !== id);
     if (data.active === id) data.active = Object.keys(data.profiles)[0] || null;
-    save();
+    save(); flushNative();                            // الحذف يشمل نسخة Keychain فوراً
   }
   function updateProfile(fields) { Object.assign(P(), fields); save(); }
 
@@ -247,6 +264,64 @@ const Store = (() => {
     return fresh;
   }
 
+  /* ---------------- النسخة الاحتياطية ----------------
+     ملف يحفظه الطالب بنفسه وينقله لأي جهاز. الملف مدخل غير موثوق: يُبنى الملف الشخصي من جديد
+     من حقول معروفة فقط. الاستعادة تدمج ولا تمسح: أفضل النجوم واتحاد ما أُنجز. */
+  const isObj = x => !!x && typeof x === "object" && !Array.isArray(x);
+  const int = (x, max) => Math.max(0, Math.min(max, Math.floor(Number(x)) || 0));
+  const UNIT_RE = /^g\d{1,2}-\w{1,12}$/, WORD_RE = /^g\d{1,2}\|\w{1,12}\|[^<>]{1,80}$/, DAY_RE = /^\d{4}-\d\d-\d\d$/, NOW_MAX = 4e12;
+  const pick = (o, re, fn) => { const r = {}; if (isObj(o)) for (const k of Object.keys(o).slice(0, 6000)) if (re.test(k)) { const v = fn(o[k]); if (v !== undefined) r[k] = v; } return r; };
+  function cleanProfile(x) {
+    if (!isObj(x) || !/^p\w{4,30}$/.test(x.id) || !/^[mf]$/.test(x.gender) || !/^g([1-9]|1[0-2])$/.test(x.grade)) return null;
+    const st = isObj(x.stats) ? x.stats : {}, l = x.last;
+    return blankProfile({
+      id: x.id, code: /^[A-Z0-9]{6}$/.test(x.code) ? x.code : newCode(), name: String(x.name || "").slice(0, 20), gender: x.gender, grade: x.grade,
+      lang: /^[a-z]{2}$/.test(x.lang) ? x.lang : "en", created: int(x.created, NOW_MAX) || Date.now(),
+      last: isObj(l) && [l.grade, l.unit, l.step].every(v => v === undefined || /^\w{1,16}$/.test(v)) ? { grade: l.grade, unit: l.unit, step: l.step, at: int(l.at, NOW_MAX) } : null,
+      stars: pick(x.stars, UNIT_RE, v => pick(v, /^[a-z]\w{0,11}$/, n => int(n, 3))),
+      done: pick(x.done, UNIT_RE, v => pick(v, /^[a-z]\w{0,11}$/, n => n ? 1 : undefined)),
+      learned: pick(x.learned, WORD_RE, v => v ? 1 : undefined),
+      review: pick(x.review, WORD_RE, v => isObj(v) && DAY_RE.test(v.due) ? { box: int(v.box, 3), due: v.due, misses: int(v.misses, 9999) } : undefined),
+      days: pick(x.days, DAY_RE, v => isObj(v) ? { w: int(v.w, 9999), s: int(v.s, 9999), a: (Array.isArray(v.a) ? v.a : []).filter(s => /^[\w:-]{1,40}$/.test(s)).slice(0, 200) } : undefined),
+      badges: pick(x.badges, /^[a-z]\w{1,11}$/, v => int(v, NOW_MAX) || undefined),
+      stats: { answers: int(st.answers, 1e7), correct: int(st.correct, 1e7), reviewed: int(st.reviewed, 1e7), weeksMet: int(st.weeksMet, 9999) },
+      weekMet: DAY_RE.test(x.weekMet) ? x.weekMet : ""
+    });
+  }
+  function mergeProfile(a, b) {
+    for (const k in b.stars) { const s = a.stars[k] = a.stars[k] || {}; for (const act in b.stars[k]) s[act] = Math.max(s[act] || 0, b.stars[k][act]); }
+    for (const k in b.done) a.done[k] = Object.assign({}, b.done[k], a.done[k]);
+    for (const k in b.review) if (!a.review[k] && !a.learned[k]) a.review[k] = b.review[k];
+    Object.assign(a.learned, b.learned);
+    for (const k in b.days) {
+      const d = a.days[k], n = b.days[k];
+      a.days[k] = d ? { w: Math.max(d.w, n.w), s: Math.max(d.s, n.s), a: [...new Set([...d.a, ...n.a])] } : n;
+    }
+    for (const k in b.badges) if (!a.badges[k]) a.badges[k] = b.badges[k];
+    for (const k in b.stats) a.stats[k] = Math.max(a.stats[k] || 0, b.stats[k]);
+    if (b.weekMet > (a.weekMet || "")) a.weekMet = b.weekMet;
+    if (!a.name) a.name = b.name;
+    if (b.last && (!a.last || b.last.at > a.last.at)) a.last = b.last;
+    pruneDays(a);
+  }
+  function exportData() { return JSON.stringify({ app: "nujoom", v: 1, at: Date.now(), active: data.active, profiles: data.profiles }); }
+  /* تُرجع {count} أو {error} */
+  function importData(text) {
+    let d; try { d = JSON.parse(text); } catch (e) { return { error: "bad" }; }
+    if (!isObj(d) || d.app !== "nujoom" || !isObj(d.profiles)) return { error: "bad" };
+    const list = Object.values(d.profiles).slice(0, 20).map(cleanProfile).filter(Boolean);
+    if (!list.length) return { error: "empty" };
+    for (const n of list) {
+      const cur = data.profiles[n.id];
+      if (cur) { mergeProfile(cur, n); continue; }
+      if (Object.values(data.profiles).some(p => p.code === n.code)) n.code = newCode();
+      data.profiles[n.id] = n;
+    }
+    data.active = list.some(p => p.id === d.active) ? d.active : list[0].id;
+    data.mode = "student"; save(); flushNative();
+    return { count: list.length };
+  }
+
   /* المظهر: auto (حسب الجهاز) | light | dark */
   function applyTheme() {
     const t = data.settings.theme || "auto", r = document.documentElement;
@@ -268,6 +343,7 @@ const Store = (() => {
     daily, weekly, checkBadges,
     get rate() { return data.settings.rate; }, setRate(r) { data.settings.rate = r; save(); },
     get theme() { return data.settings.theme || "auto"; }, setTheme(t) { data.settings.theme = t; applyTheme(); save(); },
+    exportData, importData, native: !!nativeBridge,
     on(fn) { listeners.add(fn); }, save, dayKey
   };
 })();

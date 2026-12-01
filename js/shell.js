@@ -22,7 +22,8 @@ const stepRoute = (g, u, step) => `u/${g.id}/${u.id}/${step}`;
 function route() {
   Speech.stop();
   const token = ++renderToken;
-  let h = decodeURIComponent((location.hash || "").slice(1));
+  let h = (location.hash || "").slice(1);
+  try { h = decodeURIComponent(h); } catch (e) {}
   /* روابط النسخة السابقة */
   let m;
   if ((m = h.match(/^(g\d+)$/))) h = "learn/" + m[1];

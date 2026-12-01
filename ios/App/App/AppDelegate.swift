@@ -1,6 +1,57 @@
 import UIKit
 import AVFoundation
 import Capacitor
+import WebKit
+import Security
+
+/// نسخة ثانية من تقدّم الطالب في Keychain: تبقى بعد حذف التطبيق، وترجع عند تثبيته من جديد على نفس الجهاز.
+/// ThisDeviceOnly: لا تغادر الجهاز ولا تُرفع إلى iCloud.
+enum ProgressBackup {
+    private static let query: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: "com.englishstars.progress",
+        kSecAttrAccount as String: "nujoom-v3"
+    ]
+
+    static func read() -> String? {
+        var q = query
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func write(_ json: String) {
+        let attrs: [String: Any] = [
+            kSecValueData as String: Data(json.utf8),
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        ]
+        if SecItemUpdate(query as CFDictionary, attrs as CFDictionary) == errSecItemNotFound {
+            SecItemAdd(query.merging(attrs) { $1 } as CFDictionary, nil)
+        }
+    }
+}
+
+/// js/store.js يقرأ window.__NUJOOM_BACKUP إذا كان تخزينه فارغاً، ويرسل كل حفظ عبر nujoomBackup.
+class MainViewController: CAPBridgeViewController, WKScriptMessageHandler {
+    private let queue = DispatchQueue(label: "com.englishstars.backup")
+
+    override func capacitorDidLoad() {
+        guard let ucc = webView?.configuration.userContentController else { return }
+        if let saved = ProgressBackup.read(),
+           let json = try? JSONSerialization.data(withJSONObject: [saved]),
+           let literal = String(data: json, encoding: .utf8) {
+            ucc.addUserScript(WKUserScript(source: "window.__NUJOOM_BACKUP = \(literal)[0];", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        ucc.add(self, name: "nujoomBackup")
+    }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let json = message.body as? String, json.utf8.count < 3_000_000 else { return }
+        queue.async { ProgressBackup.write(json) }
+    }
+}
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {

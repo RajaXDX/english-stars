@@ -34,3 +34,5 @@ $("#brandHome").onclick = () => go(Store.profile() ? "home" : "welcome");
 window.addEventListener("hashchange", route);
 netStatus();
 route();
+/* يطلب من المتصفح ألا يمسح التقدم عند ضيق المساحة */
+if (!IS_APP && navigator.storage && navigator.storage.persist && Store.profile()) navigator.storage.persist().catch(() => {});

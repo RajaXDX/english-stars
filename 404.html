@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نجوم الإنجليزي</title>
+<script>
+/* بعض التطبيقات تحوّل # في رابط التقرير إلى %23 فيصير مساراً غير موجود: نرجعه لأصله */
+var m = location.pathname.match(/^(.*\/)parent\.html(?:%23|#)(parent\/add\/[A-Za-z0-9_-]+)/i);
+if (m) location.replace(m[1] + "parent.html#" + m[2]);
+</script>
+<style>body{font-family:system-ui,sans-serif;text-align:center;padding:48px 20px;line-height:1.8;background:#DFF3FF;color:#2A2152}</style>
+</head>
+<body><h1>الصفحة غير موجودة</h1><p><a href="/english-stars/">الذهاب إلى نجوم الإنجليزي</a></p></body>
+</html>
