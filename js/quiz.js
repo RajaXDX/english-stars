@@ -119,7 +119,8 @@ function runQuiz(pane, token, cfg) {
 function nextLink(g, u, step) {
   const order = ["listen", "wquiz", "spell", "gquiz", "summary"];
   let nx = order[order.indexOf(step) + 1];
-  if (step === "write") nx = "gquiz";      // نشاط إضافي لا يدخل في خطوات الوحدة الست
+  if (step === "write") nx = "gquiz";
+  if (step === "trace") nx = "listen";      // نشاط إضافي بعد الكلمات      // نشاط إضافي لا يدخل في خطوات الوحدة الست
   if (step === "listen") nx = Store.isDone(u.key, "grammar") ? "wquiz" : "grammar";
   return nx ? `<a class="btn primary" href="#${stepRoute(g, u, nx)}">التالي: ${STEP_META[nx].t} ←</a>` : "";
 }
@@ -127,6 +128,7 @@ function nextLink(g, u, step) {
 /* current(): هل ما زال هذا السؤال معروضاً؟ يمنع الاستدعاءات المؤجلة القديمة من تشغيل صوت */
 function renderQuestion(q, box, answer, current = () => true) {
   if (q.type === "gram") return qGram(q, box, answer);
+  if (q.type === "trace") return qTrace(q, box, answer, current);
   if (q.type === "write") return qWrite(q, box, answer, current);
   if (q.type === "spell") return qSpell(q, box, answer, current);
   const w = q.it.w;

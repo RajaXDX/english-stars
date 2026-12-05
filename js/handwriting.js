@@ -11,10 +11,24 @@ const WRITE_INTRO = () => `${T("ستسمع", "ستسمعين")} الكلمة ث�
 const sameWord = (a, b) => String(a).toLowerCase().replace(/[^a-z]/g, "") === String(b).toLowerCase().replace(/[^a-z]/g, "");
 const padReader = () => { try { return window.webkit.messageHandlers.nujoomRead || null; } catch (e) { return null; } };
 
+/* الكلمة الإرشادية: بحجم يملأ اللوحة، وتصغر حتى تتسع. نفس الحساب للرسم وللتقييم */
+function guideText(ctx, text, w, h) {
+  let px = h * .5;
+  ctx.font = `500 ${px}px Fredoka, sans-serif`;
+  const tw = ctx.measureText(text).width;
+  if (tw > w - 32) { px *= (w - 32) / tw; ctx.font = `500 ${px}px Fredoka, sans-serif`; }
+  ctx.textAlign = "center"; ctx.direction = "ltr"; ctx.textBaseline = "alphabetic";
+}
+const TRACE_OK = w => /^[a-z]{2,10}$/i.test(w[0]);
+function traceQs(items, n = 6) {
+  return shuffle(items.filter(it => TRACE_OK(it.w))).slice(0, n).map(it => ({ type: "trace", it, id: wordId(it.g, it.u, it.w) }));
+}
+const TRACE_INTRO = () => `${T("مرّر إصبعك", "مرّري إصبعكِ")} فوق الحروف المنقّطة. إذا ${T("تتبّعتها", "تتبّعتِها")} صح، ${T("تكتب", "تكتبين")} الكلمة نفسها مرة ثانية بدون نقاط.`;
+
 /* لوحة رسم: تحفظ الضربات كنقاط نسبية، فتُعاد كما هي عند تغيّر حجم الشاشة */
 function drawPad(cv, onChange) {
   const ctx = cv.getContext("2d");
-  let strokes = [], live = null, locked = false, guide = "";
+  let strokes = [], live = null, locked = false, guide = "", dots = false;
   const size = () => ({ w: cv.clientWidth, h: cv.clientHeight });
   const css = v => getComputedStyle(cv).getPropertyValue(v).trim();
   function paint() {
@@ -30,13 +44,13 @@ function drawPad(cv, onChange) {
     });
     ctx.setLineDash([]);
     if (guide) {
-      let px = h * .5;
-      const font = () => { ctx.font = `500 ${px}px Fredoka, sans-serif`; };
-      font();
-      const tw = ctx.measureText(guide).width;
-      if (tw > w - 32) { px *= (w - 32) / tw; font(); }
-      ctx.globalAlpha = .22; ctx.fillStyle = css("--ink"); ctx.textAlign = "center"; ctx.direction = "ltr";
-      ctx.fillText(guide, w / 2, h * .72); ctx.globalAlpha = 1;
+      guideText(ctx, guide, w, h);
+      if (dots) {                                  // تتبّع: حروف منقّطة بلون خفيف
+        ctx.globalAlpha = .16; ctx.fillStyle = css("--c") || css("--ink"); ctx.fillText(guide, w / 2, h * .72);
+        ctx.globalAlpha = .85; ctx.strokeStyle = css("--muted"); ctx.lineWidth = 3.4; ctx.lineCap = "round"; ctx.setLineDash([.1, 6.5]);
+        ctx.strokeText(guide, w / 2, h * .72); ctx.setLineDash([]);
+      } else { ctx.globalAlpha = .22; ctx.fillStyle = css("--ink"); ctx.fillText(guide, w / 2, h * .72); }
+      ctx.globalAlpha = 1;
     }
     ctx.strokeStyle = ctx.fillStyle = css("--ink"); ctx.lineWidth = 5; ctx.lineCap = ctx.lineJoin = "round";
     for (const s of strokes) {
@@ -71,8 +85,25 @@ function drawPad(cv, onChange) {
   return {
     undo() { if (locked || live !== null) return; strokes.pop(); paint(); onChange(strokes.length); },
     clear() { if (locked || live !== null) return; strokes = []; paint(); onChange(0); },
-    guide(t) { guide = t; paint(); },
+    guide(t, dotted = false) { guide = t; dots = dotted; paint(); },
     lock() { locked = true; live = null; cv.classList.add("locked"); },
+    unlock() { locked = false; strokes = []; cv.classList.remove("locked"); paint(); onChange(0); },
+    /* مدى تطابق الرسم مع الحروف المنقّطة:
+       cover = نسبة الحروف التي مرّ عليها القلم، inside = نسبة الرسم الواقعة على الحروف */
+    traceScore() {
+      const { w, h } = size(), k = .5, W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));
+      const layer = draw => { const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d"); x.scale(k, k); draw(x); return x.getImageData(0, 0, W, H).data; };
+      const text = (x, grow) => { guideText(x, guide, w, h); x.fillStyle = x.strokeStyle = "#000"; x.fillText(guide, w / 2, h * .72); if (grow) { x.lineWidth = grow; x.lineJoin = "round"; x.strokeText(guide, w / 2, h * .72); } };
+      const ink = (x, lw) => { x.strokeStyle = x.fillStyle = "#000"; x.lineWidth = lw; x.lineCap = x.lineJoin = "round";
+        for (const s of strokes) { x.beginPath(); x.moveTo(s[0][0] * w, s[0][1] * h); s.forEach(p => x.lineTo(p[0] * w + .01, p[1] * h)); x.stroke(); } };
+      const glyph = layer(x => text(x, 0)), near = layer(x => text(x, 18)), drawn = layer(x => ink(x, 5)), wide = layer(x => ink(x, Math.max(16, h * .09)));
+      let g = 0, gc = 0, d = 0, di = 0;
+      for (let i = 3; i < glyph.length; i += 4) {
+        if (glyph[i] > 128) { g++; if (wide[i] > 128) gc++; }
+        if (drawn[i] > 128) { d++; if (near[i] > 128) di++; }
+      }
+      return { cover: g ? gc / g : 0, inside: d ? di / d : 0 };
+    },
     data() { const { w, h } = size(); return { w, h, strokes: strokes.map(s => s.map(([x, y]) => [x * w, y * h])) }; }
   };
 }
@@ -135,6 +166,76 @@ function qWrite(q, box, answer, current = () => true) {
   check.onclick = async () => {
     if (done || busy) return;
     if (typing) return finish(sameWord(inp.value, word));
+    const reader = padReader();
+    if (!reader) return judge("");
+    busy = true; refresh(); check.textContent = "لحظة…";
+    let list = [];
+    try { list = await Promise.race([reader.postMessage(pad.data()), new Promise(r => setTimeout(() => r([]), 5000))]); } catch (e) {}
+    busy = false;
+    if (done || !current()) return;
+    list = Array.isArray(list) ? list.map(String) : [];
+    if (list.some(t => sameWord(t, word))) return finish(true);
+    judge((list[0] || "").replace(/[^a-z' ]/gi, "").trim().slice(0, 20));
+  };
+}
+
+/* تتبّع الحروف: يمرّر الطالب إصبعه فوق الكلمة المنقّطة، وبعد تتبّع صحيح يكتبها بدون نقاط */
+function qTrace(q, box, answer, current = () => true) {
+  const w = q.it.w, word = w[0], say = slow => Speech.say(word, slow, w[1]);
+  let phase = 1, fails = 0, done = false, busy = false, strokesN = 0;
+  box.innerHTML = `<p class="ask" id="trAsk">${T("تتبّع الحروف المنقّطة بإصبعك", "تتبّعي الحروف المنقّطة بإصبعكِ")}</p>
+    <div class="qline"><button type="button" class="say" id="wrHear" aria-label="استمع للكلمة">${ICON.speaker}</button><button type="button" class="say slow" id="wrSlow" aria-label="استمع ببطء">${ICON.slow}</button><span class="qar">${w[1]}</span></div>
+    <ol class="trace-steps" aria-label="المراحل"><li class="now" id="trS1">١. تتبّع</li><li id="trS2">٢. بدون نقاط</li></ol>
+    <canvas class="pad" id="pad" role="img" aria-label="لوحة الكتابة: الكلمة ${esc(word)} بحروف منقّطة"></canvas>
+    <div class="actions tight" id="wrTools"><button type="button" class="btn ghost sm" id="wrUndo" disabled>تراجع</button><button type="button" class="btn ghost sm" id="wrClear" disabled>مسح الكل</button></div>
+    <p class="small" id="trMsg" aria-live="polite"></p>
+    <button type="button" class="btn primary block" id="wrCheck" disabled>${T("تحقّق", "تحقّقي")}</button>
+    <div id="wrJudge" aria-live="polite"></div>`;
+  const el = s => box.querySelector(s), check = el("#wrCheck"), msg = el("#trMsg");
+  const refresh = () => { if (done) return; el("#wrUndo").disabled = el("#wrClear").disabled = !strokesN || busy; check.disabled = busy || !strokesN; };
+  const pad = drawPad(el("#pad"), n => { strokesN = n; refresh(); });
+  const show = () => pad.guide(word, true);
+  (document.fonts && document.fonts.load ? document.fonts.load("500 40px Fredoka").catch(() => {}) : Promise.resolve()).then(() => { if (phase === 1) show(); });
+  show();
+  el("#wrHear").onclick = () => say(false);
+  el("#wrSlow").onclick = () => say(true);
+  setTimeout(() => { if (current() && !done) say(false); }, 400);
+  el("#wrUndo").onclick = () => pad.undo();
+  el("#wrClear").onclick = () => pad.clear();
+  function finish(ok) {
+    if (done || !current()) return;
+    done = true; pad.lock(); el("#wrTools").hidden = true; check.hidden = true;
+    el("#wrJudge").innerHTML = `<p class="model">${en(word)}</p>`;
+    answer(ok, word, say(false));
+  }
+  function judge(read) {
+    pad.lock(); el("#wrTools").hidden = true; check.hidden = true;
+    el("#wrJudge").innerHTML = `<p class="model">${en(word)}</p>
+      <p class="small">${read ? `قرأ الجهاز: ${en(read)}. ` : ""}${T("قارن كتابتك بالكلمة حرفاً حرفاً، ثم اختر", "قارني كتابتكِ بالكلمة حرفاً حرفاً، ثم اختاري")}:</p>
+      <div class="actions tight"><button type="button" class="btn sm" id="wrYes">كتبتها صح</button><button type="button" class="btn ghost sm" id="wrNo">فيها خطأ</button></div>`;
+    el("#wrYes").onclick = () => finish(true);
+    el("#wrNo").onclick = () => finish(false);
+  }
+  check.onclick = async () => {
+    if (done || busy || !current()) return;
+    if (phase === 1) {
+      /* بعد 3 محاولات يتساهل قليلاً حتى لا يعلق الطفل */
+      const s = pad.traceScore(), easy = fails >= 3;
+      const cover = easy ? .65 : .78, inside = easy ? .6 : .7;
+      if (s.cover >= cover && s.inside >= inside) {
+        phase = 2; beep(true);
+        el("#trS1").className = "ok"; el("#trS2").className = "now";
+        el("#trAsk").textContent = T("ممتاز! الحين اكتب نفس الكلمة بدون النقاط", "ممتاز! الحين اكتبي نفس الكلمة بدون النقاط");
+        el("#pad").setAttribute("aria-label", "لوحة الكتابة بدون نقاط");
+        msg.textContent = ""; pad.guide("", false); pad.unlock();
+        return;
+      }
+      fails++; beep(false);
+      msg.className = "small bad-text";
+      msg.textContent = s.cover < cover ? `${T("كمّل", "كمّلي")} كل الحروف، ${T("ومشّ", "ومشّي")} فوق النقاط من أولها لآخرها.` : `${T("خلّ", "خلّي")} خطك فوق النقاط، لا يطلع برّا الحروف.`;
+      pad.clear();
+      return;
+    }
     const reader = padReader();
     if (!reader) return judge("");
     busy = true; refresh(); check.textContent = "لحظة…";

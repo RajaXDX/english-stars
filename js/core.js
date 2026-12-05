@@ -36,6 +36,7 @@ const gradeShortNum = g => g.n <= 6 ? g.n : g.n <= 9 ? g.n - 6 : g.n - 9;
 
 const STEP_META = {
   words:   { n: 1, t: "تعلّم الكلمات",       icon: "cards-outline", d: "بطاقات الكلمات ومعانيها مع النطق" },
+  trace:   { n: 1, t: "تتبّع الحروف",        icon: "brush", d: "تتبّع الكلمة المنقّطة ثم اكتبها بدون نقاط" },
   listen:  { n: 2, t: "استمع وراجع النطق",   icon: "headphones", d: "اسمع الكلمة واختر الصحيحة" },
   grammar: { n: 3, t: "القاعدة",             icon: "pencil-ruler", d: "شرح القاعدة وأمثلة مسموعة" },
   wquiz:   { n: 4, t: "تحدي الكلمات",        icon: "bullseye-arrow", d: "صور ومعانٍ واستماع" },

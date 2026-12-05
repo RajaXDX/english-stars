@@ -16,7 +16,7 @@ function renderUnit(g, u) {
   app.innerHTML = `<div class="stack" style="--c:var(--c${u.c});--t:var(--t${u.c})">
     <header class="uhead"><span class="unum lg">${esc(u.num)}</span><div><h1>${en(u.en)}</h1><p>${u.ar}</p><p class="small muted">${nWords(u.words.length)}${lessonsOf(u).length > 1 ? ` في ${lessonsOf(u).length} دروس` : ""} · ${starsHtml(Store.unitStars(u.key), 9)}</p></div></header>
     <ol class="steps">
-      <li class="grp"><span class="n">1</span><ul>${item("words")}</ul></li>
+      <li class="grp"><span class="n">1</span><ul>${item("words")}${u.words.some(TRACE_OK) ? item("trace") : ""}</ul></li>
       <li class="grp"><span class="n">2</span><ul>${item("listen")}</ul></li>
       <li class="grp"><span class="n">3</span><ul>${item("grammar")}</ul></li>
       <li class="grp"><span class="n">4</span><ul>${item("wquiz")}${item("spell")}${u.words.some(WRITE_OK) ? item("write") : ""}${item("gquiz")}</ul></li>
@@ -55,6 +55,10 @@ function renderStep(g, u, step, token) {
   if (step === "spell") return runQuiz(pane, token, {
     title: "التهجئة", intro: `${T("رتّب", "رتّبي")} الحروف ${T("لتكتب", "لتكتبي")} الكلمة. لك ثلاث محاولات لكل كلمة، وزر «ساعدني» يضع الحرف التالي.`,
     qs: spellQs(g, u), kind: "spell", unit: { g, u }, step: "spell", starKey: u.key, back: `u/${g.id}/${u.id}`
+  });
+  if (step === "trace") return runQuiz(pane, token, {
+    title: "تتبّع الحروف", intro: TRACE_INTRO(),
+    qs: traceQs(u.words.map(w => ({ g, u, w }))), kind: "trace", unit: { g, u }, step: "trace", back: `u/${g.id}/${u.id}`
   });
   if (step === "write") return runQuiz(pane, token, {
     title: "الإملاء بخط اليد", intro: WRITE_INTRO(),

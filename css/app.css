@@ -598,3 +598,9 @@ body.no-nav::before{bottom:0!important}
 .model{font-size:2.2rem; font-weight:700; color:var(--c, var(--c5))}
 #wrJudge{width:100%; display:flex; flex-direction:column; gap:8px}
 #wrTools{gap:8px}
+
+/* ---------- تتبّع الحروف ---------- */
+.trace-steps{list-style:none; margin:0; padding:0; display:flex; gap:8px; justify-content:center}
+.trace-steps li{border:2px solid var(--line); border-radius:999px; padding:2px 14px; font-weight:800; color:var(--muted); font-size:.9rem}
+.trace-steps li.now{border-color:var(--c, var(--c5)); color:var(--c, var(--c5)); background:var(--t, var(--bg))}
+.trace-steps li.ok{border-color:var(--good); background:var(--good); color:#fff}
