@@ -2,9 +2,9 @@
    ولي الأمر
    - كل طالب له رمز من 6 خانات في «ملفي».
    - نفس الجهاز: ولي الأمر يكتب الرمز فيرتبط بملف الطالب ويرى تقدمه مباشرة.
-   - جهاز آخر: الطالب يرسل «رابط التقرير» (يحمل ملخص تقدمه ورمزه)،
-     فيفتحه ولي الأمر على جواله ويُحفظ عنده. إرسال الرابط مرة أخرى يحدّث التقرير.
-     لا يوجد خادم: لا تُرسل أي بيانات إلا عبر الرابط الذي يرسله الطالب بنفسه.
+   - جهاز آخر: الطالب يفعّل المتابعة من «ملفي»، وولي الأمر يكتب الرمز مرة واحدة
+     فيتحدّث التقرير تلقائياً (js/sync.js). يُرسل ملخص بلا اسم ولا جنس.
+   - بديل بلا خادم: «رابط التقرير» الذي يرسله الطالب، يُحفظ عند ولي الأمر ولا يتحدّث وحده.
    ============================================================ */
 
 /* ---------------- ملخص التقدم (نفس الشكل للملف المحلي والرابط) ---------------- */
@@ -66,13 +66,27 @@ const arDate = (d, opt = { weekday: "long", day: "numeric", month: "long" }) => 
 function parentKids() {
   const live = Store.linked().map(p => ({ live: true, id: p.id, snap: parentSnap(p) }));
   const codes = new Set(live.map(k => k.snap.c));
+  const remote = Sync.remotes().map(r => ({ r, s: cleanSnap(r.snap) })).filter(x => x.s && !codes.has(x.s.c))
+    .map(({ r, s }) => ({ live: false, remote: true, gone: !!r.gone, tok: r.t, id: "t" + r.t.slice(0, 12), snap: Object.assign(s, { n: String(r.n || "").slice(0, 20), at: Number(r.at) || s.at }) }));
+  remote.forEach(k => codes.add(k.snap.c));
   const shared = Object.values(Store.parent.snaps || {}).map(cleanSnap).filter(s => s && !codes.has(s.c)).map(s => ({ live: false, id: s.c, snap: s }));
-  return [...live, ...shared];
+  return [...live, ...remote, ...shared];
 }
 
 /* ---------------- الصفحة الرئيسية لولي الأمر ---------------- */
 const BAD_LINK = "الرابط ناقص أو غير صالح. اطلب من الطالب إرساله مرة ثانية من «ملفي» ← «إرسال التقرير لولي الأمر»، أو انسخ الرابط كاملاً والصقه هنا.";
 function showBadLink() { const m = $("#plMsg"); m.className = "small bad-text"; m.textContent = BAD_LINK; $("#plForm").scrollIntoView({ block: "center" }); }
+let refreshedAt = 0;
+/* يجلب أحدث التقارير ثم يعيد الرسم عند التغيّر فقط، ولا يقاطع كتابة ولي الأمر */
+async function refreshKids(force) {
+  if (!force && Date.now() - refreshedAt < 20000) return;
+  refreshedAt = Date.now();
+  if (!(await Sync.refresh())) return;
+  const a = document.activeElement, typing = a && a.tagName === "INPUT" && a.value;
+  if (!document.body.classList.contains("parent-mode") || typing) return;
+  const y = scrollY; route(); scrollTo(0, y);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && document.body.classList.contains("parent-mode")) refreshKids(); });
 function renderParent() {
   chrome({ title: "ولي الأمر", hideNav: true });
   applyStage(null);
@@ -85,13 +99,14 @@ function renderParent() {
     ${kids.length ? kids.map(kidCard).join("") : `<section class="card note-card"><p><b>لم تربط أي طالب بعد.</b> اكتب رمز الطالب بالأسفل.</p></section>`}
     <section class="card form" aria-labelledby="lkH"><h2 class="h3" id="lkH">${icon("link-variant")} ربط طالب</h2>
       <form id="lkForm" class="link-form" novalidate>
-        <label class="field" for="lkCode">رمز الطالب <small>(في جهاز الطالب: ملفي ← رمز ولي الأمر)</small>
+        <label class="field" for="lkCode">رمز الطالب <small>(في جهاز الطالب: ملفي ← متابعة ولي الأمر)</small>
           <input id="lkCode" class="code-input" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="latin" dir="ltr" placeholder="ABC-123"></label>
-        <button class="btn primary" type="submit">ربط</button>
+        <label class="field" for="lkName">اسم الطالب <small>(اختياري، يظهر لك فقط)</small><input id="lkName" maxlength="20" autocomplete="off"></label>
+        <button class="btn primary" type="submit" id="lkGo">ربط</button>
       </form>
       <p class="small" id="lkMsg" aria-live="polite"></p>
       <details class="small muted"><summary>الطالب يستخدم جهازاً آخر؟</summary>
-        <p>الرمز يعمل مباشرة إذا كان ملف الطالب على هذا الجهاز. إذا كان على جهاز آخر: من جهاز الطالب افتح «ملفي» ← «إرسال التقرير لولي الأمر»، وأرسل الرابط لك (واتساب مثلاً)، ثم افتحه هنا. لتحديث التقرير يرسل الرابط مرة أخرى.</p></details>
+        <p>من جهاز الطالب افتح «ملفي» ← «متابعة ولي الأمر» ← «تفعيل المتابعة»، ثم اكتب رمزه هنا مرة واحدة. بعدها يتحدّث التقرير تلقائياً عندما يتعلّم الطالب وجهازه متصل بالإنترنت.</p></details>
     </section>
     <section class="card form" aria-labelledby="plH"><h2 class="h3" id="plH">عندك رابط تقرير؟</h2>
       <form id="plForm" class="link-form" novalidate>
@@ -104,17 +119,29 @@ function renderParent() {
       <div class="actions tight"><button class="btn ghost sm" id="pnSave">حفظ</button></div></section>
     <a class="btn ghost block" href="index.html" id="toStudent">${icon("swap-horizontal")} الدخول كطالب / طالبة</a>
     <section class="card note-card"><h2 class="h3">${icon("lock")} الخصوصية</h2>
-      <p class="small">لا يوجد حساب ولا خادم. بيانات الطلاب تبقى على أجهزتكم، ولا تنتقل إلا عبر الرابط الذي يرسله الطالب بنفسه.</p></section>
+      <p class="small">لا يوجد حساب. بيانات الطالب تبقى على جهازه، إلا إذا فعّل المتابعة: عندها يُحفظ ملخص تقدمه على خادمنا بلا اسم، ويُحذف متى أوقفها.</p></section>
   </div>`;
 
-  $("#lkForm").onsubmit = e => {
+  $("#lkForm").onsubmit = async e => {
     e.preventDefault();
-    const r = Store.linkByCode($("#lkCode").value), msg = $("#lkMsg");
+    const code = $("#lkCode").value, msg = $("#lkMsg"), btn = $("#lkGo");
+    let r = Store.linkByCode(code);
     if (r.profile && !r.error) { toast(`تم ربط ${kidName({ n: r.profile.name, s: r.profile.gender })}`); return renderParent(); }
+    if (r.error === "notfound") {
+      btn.disabled = true; msg.className = "small muted"; msg.textContent = "نبحث عن الطالب…";
+      r = await Sync.link(code, $("#lkName").value.trim());
+      if (!document.contains(btn)) return;
+      btn.disabled = false;
+      if (r.ok) { toast("تم الربط", 2600, "check-circle"); return renderParent(); }
+    }
     msg.className = "small bad-text";
     msg.textContent = r.error === "short" ? "الرمز 6 خانات، مثل ABC-123."
       : r.error === "already" ? "هذا الطالب مرتبط من قبل."
-      : "ما لقينا ملف طالب بهذا الرمز على هذا الجهاز. إذا كان الطالب على جهاز آخر، اطلب منه «رابط التقرير».";
+      : r.error === "offline" ? "تعذّر الاتصال. تأكد من الإنترنت وجرّب مرة ثانية."
+      : r.error === "slow" ? "محاولات كثيرة. جرّب بعد ساعة."
+      : r.error === "full" ? "هذا الطالب مرتبط بأكثر عدد مسموح من الأجهزة (10)."
+      : r.error === "notfound" ? "ما لقينا طالباً بهذا الرمز. تأكد من الرمز، وأن الطالب ضغط «تفعيل المتابعة» في «ملفي»."
+      : "المتابعة من جهاز آخر غير متاحة الآن. اطلب من الطالب «رابط التقرير» من «ملفي».";
   };
   $("#lkCode").oninput = e => { const c = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6); e.target.value = c.length > 3 ? c.slice(0, 3) + "-" + c.slice(3) : c; };
   $("#plForm").onsubmit = e => {
@@ -127,12 +154,13 @@ function renderParent() {
   app.querySelectorAll("[data-unlink]").forEach(b => b.onclick = () => {
     const k = kids.find(x => x.id === b.dataset.unlink); if (!k) return;
     const zone = b.closest(".kid").querySelector(".unzone");
-    zone.innerHTML = `<p class="small"><b>إلغاء متابعة ${esc(kidName(k.snap))}؟</b> ${k.live ? "لن يُحذف تقدم الطالب." : "سيُحذف التقرير المحفوظ من هذا الجهاز."}</p>
+    zone.innerHTML = `<p class="small"><b>إلغاء متابعة ${esc(kidName(k.snap))}؟</b> ${k.live ? "لن يُحذف تقدم الطالب." : "سيُحذف التقرير من هذا الجهاز."}</p>
       <div class="actions tight"><button class="btn danger sm" data-yes>نعم</button><button class="btn ghost sm" data-no>إلغاء</button></div>`;
     zone.querySelector("[data-no]").onclick = renderParent;
-    zone.querySelector("[data-yes]").onclick = () => { if (k.live) Store.unlink(k.id); else Store.removeSnap(k.id); renderParent(); };
+    zone.querySelector("[data-yes]").onclick = () => { if (k.live) Store.unlink(k.id); else if (k.remote) Sync.unlink(k.tok); else Store.removeSnap(k.id); renderParent(); };
   });
   focusMain();
+  refreshKids();
 }
 
 function kidCard(k) {
@@ -149,7 +177,7 @@ function kidCard(k) {
       <li><b>${s.d14}</b><span>أيام تعلّم (أسبوعان)</span></li>
     </ul>
     <p class="small">هذا الأسبوع: ${s.wa} أنشطة (الهدف ${s.wg}) ${s.wa >= s.wg ? icon("check-bold") : ""} · آخر نشاط: ${s.la ? arDate(s.la + "T12:00:00") : "لا يوجد"}</p>
-    <p class="small muted">${k.live ? `${icon("link-variant")} مرتبط على هذا الجهاز، يتحدّث تلقائياً` : `${icon("clock-outline")} تقرير بتاريخ ${arDate(s.at, { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}. يتحدّث عندما يرسل الطالب رابطاً جديداً.`}</p>
+    <p class="small muted">${k.live ? `${icon("link-variant")} مرتبط على هذا الجهاز، يتحدّث تلقائياً` : k.gone ? `${icon("alert")} أوقف الطالب المتابعة أو غيّر رمزه. هذا آخر تقرير وصل: ${arDate(s.at, { day: "numeric", month: "long" })}.` : k.remote ? `${icon("link-variant")} يتحدّث تلقائياً · آخر تحديث ${arDate(s.at, { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}` : `${icon("clock-outline")} تقرير بتاريخ ${arDate(s.at, { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}. يتحدّث عندما يرسل الطالب رابطاً جديداً.`}</p>
     <div class="actions tight"><a class="btn primary sm" href="#parent/r/${encodeURIComponent(k.id)}">التقرير الكامل</a><button class="btn ghost sm" data-unlink="${esc(k.id)}">إلغاء المتابعة</button></div>
     <div class="unzone"></div>
   </article>`;
@@ -166,7 +194,7 @@ function renderParentReport(id) {
   const days = ["ح", "ن", "ث", "ر", "خ", "ج", "س"];
   app.innerHTML = `<div class="stack">
     <h1 class="h2">${icon("clipboard-text")} تقرير ${esc(kidName(s))}</h1>
-    <p class="small muted">${k.live ? "بيانات مباشرة من هذا الجهاز." : `حسب آخر رابط أرسله الطالب: ${arDate(s.at, { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}`}</p>
+    <p class="small muted">${k.live ? "بيانات مباشرة من هذا الجهاز." : `${k.remote ? "آخر تحديث من جهاز الطالب" : "حسب آخر رابط أرسله الطالب"}: ${arDate(s.at, { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}`}</p>
     <section class="card"><h2 class="h3">هذا الأسبوع</h2>
       <ol class="week" aria-label="أيام التعلّم هذا الأسبوع">${(s.wk || []).map((on, i) => `<li class="${on ? "on" : ""}"><span aria-hidden="true">${on ? "★" : ""}</span><small>${days[i]}<span class="sr">${on ? ": تعلّم" : ": لا نشاط"}</span></small></li>`).join("")}</ol>
       <p class="small">الأنشطة: ${s.wa} (الهدف ${s.wg}) · الشارات: ${s.b} · النجوم: ★ ${s.t}</p></section>
@@ -181,6 +209,7 @@ function renderParentReport(id) {
       ${s.r.length ? `<ul class="weak">${s.r.map(([wid, miss]) => { const o = WORD_INDEX[wid]; return o ? `<li>${en(o.w[0])}<span class="tr">${o.w[1]}</span><span class="small muted">${o.g.ar} · وحدة ${esc(o.u.num)} · أخطاء: ${miss}</span></li>` : ""; }).join("")}</ul>` : `<p class="muted">لا توجد.</p>`}</section>
   </div>`;
   focusMain();
+  refreshKids();
 }
 
 /* ---------------- استقبال رابط التقرير ---------------- */

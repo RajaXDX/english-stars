@@ -53,12 +53,12 @@
 • واجهة عربية بالكامل، بصيغة مخاطبة للطالب أو للطالبة.
 • نطق واضح بلهجة أمريكية لكل كلمة وجملة، محفوظ داخل التطبيق ويعمل دون إنترنت. (الصوت مولَّد بالذكاء الاصطناعي.)
 • أهداف يومية ونجوم وإنجازات تشجّع على الاستمرار.
-• تقرير يرسله الطالب لولي أمره متى شاء.
+• متابعة ولي الأمر: يكتب رمز الطالب مرة واحدة من جهازه، ويتحدّث التقرير تلقائياً.
 
 الخصوصية أولاً:
 • لا حساب ولا تسجيل دخول.
 • لا إعلانات ولا مشتريات داخل التطبيق.
-• لا نجمع أي بيانات؛ التقدّم محفوظ على جهازك فقط.
+• التقدّم محفوظ على جهازك. ولا يُرسل شيء إلا إذا فعّلت متابعة ولي الأمر، وعندها ملخص بلا اسم.
 ```
 
 > ⚠️ لا تكتب في الوصف أنه «تطبيق وزارة التعليم» أو «رسمي»، ولا تضع شعار الوزارة أو غلاف الكتب: آبل ترفض ادّعاء الارتباط بجهة أو استعمال علاماتها (بند 5.2). «يتبع المنهج» وصف صحيح؛ «تابع للوزارة» ليس كذلك.
@@ -74,12 +74,16 @@
 
 ---
 
-## ملصق الخصوصية (App Privacy) → **Data Not Collected**
+## ملصق الخصوصية (App Privacy) → من 1.2: **نعم، نجمع بيانات**
 
 في App Store Connect ← App Privacy ← Get Started:
-- **Do you or your third-party partners collect data from this app?** → **No, we do not collect data from this app.**
+- **Do you or your third-party partners collect data from this app?** → **Yes**
+- النوع: **Usage Data → Product Interaction** (تقدّم الوحدات والنجوم وأيام التعلّم)
+- النوع: **Other Data → Other Data Types** (رمز الطالب والصف والكلمات التي تحتاج مراجعة)
+- الغرض لكليهما: **App Functionality** فقط
+- Linked to the user's identity: **No** (لا اسم ولا حساب) · Used for tracking: **No**
 
-هذا صحيح هنا (بعكس «تحدي رجا»): لا خادم، لا حساب، لا تحليلات، لا مكتبات طرف ثالث، والخطوط والأصوات محفوظة داخل التطبيق. الاسم والتقدّم يبقيان على الجهاز ولا يُرسلان لأي جهة — وآبل لا تعتبر ما يبقى على الجهاز «جمعاً».
+حتى 1.1 كان الجواب «لا»، وتغيّر لأن متابعة ولي الأمر تحفظ ملخصاً على الخادم (اختيارية، ومع ذلك تُعلن).
 
 ---
 
@@ -92,10 +96,12 @@ English Stars is an offline English-learning app for Saudi school students (grad
 
 Suggested path to review: choose any grade → Learn tab → any unit → "Learn the words" (tap a card to hear it; the slower button replays at reduced speed) → "Listen and choose" quiz → "Grammar".
 
-All lessons, exercises and audio are bundled in the app and work fully offline. The app makes no network requests.
+All lessons, exercises and audio are bundled in the app and work fully offline. The only network requests are for the optional parent follow-up described below.
 The pronunciation audio is AI-generated (pre-recorded at build time and bundled), not recordings of real people; this is disclosed in the app's Profile screen.
-The app collects no data: progress is stored only on the device. There are no ads, analytics, accounts or in-app purchases.
-The only outbound action is the optional "Send report to parent" button, which opens the standard iOS share sheet with a link to the public website.
+Progress is stored on the device (including a copy in the device Keychain, not synced). There are no ads, analytics, accounts or in-app purchases.
+
+Parent follow-up (off by default): Profile ("ملفي") → "تفعيل المتابعة" → confirm parental consent. The app then stores a progress summary on our server without name or gender, and shows a 6-character code. On another device choose "ولي أمر" on the first screen and type the code to see the report. "إيقاف المتابعة" in Profile deletes the summary from the server.
+The optional "إرسال رابط التقرير" button opens the standard iOS share sheet with a link to the public website.
 ```
 
 **Contact:** اسمك ورقم جوالك وبريدك (تراها آبل فقط).

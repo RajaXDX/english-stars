@@ -24,12 +24,14 @@ function renderProfile() {
       <button type="button" class="btn ghost sm" data-say="Hello! Welcome to English Stars.">جرّب الصوت</button></section>
     <section class="card"><h2 class="h3">المظهر</h2>
       <div class="seg wide" role="group" aria-label="المظهر">${[["light", "فاتح"], ["dark", "ليلي"], ["auto", "حسب الجهاز"]].map(([v, l]) => `<button data-theme-set="${v}" aria-pressed="${Store.theme === v}">${l}</button>`).join("")}</div></section>
-    <section class="card" aria-labelledby="pcH"><h2 class="h3" id="pcH">${icon("human-male-female-child")} رمز ولي الأمر</h2>
-      <p class="small">${T("أعطِ", "أعطي")} هذا الرمز لولي أمرك ليتابع تقدمك من «ولي أمر» في شاشة البداية.</p>
+    <section class="card" aria-labelledby="pcH"><h2 class="h3" id="pcH">${icon("human-male-female-child")} متابعة ولي الأمر</h2>
+      <p class="small">${p.share ? `${icon("check-circle")} <b>المتابعة مفعّلة.</b> ${T("أعطِ", "أعطي")} الرمز لولي أمرك ليكتبه في «ولي أمر» من أي جهاز.` : `${T("فعّل", "فعّلي")} المتابعة، ثم ${T("أعطِ", "أعطي")} الرمز لولي أمرك ليرى تقدمك من جهازه.`}</p>
       <div class="code-box"><span class="code" lang="en" aria-label="الرمز: ${p.code.split("").join(" ")}">${showCode(p.code)}</span>
         <button class="btn ghost sm" id="newCode">رمز جديد</button></div>
-      <p class="small muted">ولي أمرك على جهاز آخر؟ ${T("أرسل", "أرسلي")} له رابط التقرير، ${T("وأرسله", "وأرسليه")} مرة أخرى متى ${T("تبي", "تبين")} تحديثه.</p>
-      <button class="btn primary block" id="sendParent">${icon("send")} إرسال التقرير لولي الأمر</button>
+      ${p.share ? `<p class="small muted">الأجهزة المرتبطة: ${p.share.parents} · يتحدّث التقرير تلقائياً عند الاتصال بالإنترنت.</p>
+        <button class="btn ghost block" id="shareOff">إيقاف المتابعة</button>` : `<button class="btn primary block" id="shareOn">تفعيل المتابعة</button>`}
+      <div id="shareZone" aria-live="polite"></div>
+      <button class="btn ghost block" id="sendParent">${icon("send")} إرسال رابط التقرير بدلاً من الرمز</button>
       <div id="newCodeZone"></div></section>
     ${IS_APP ? "" : `<section class="card"><h2 class="h3">${icon("cellphone-arrow-down")} تثبيت التطبيق</h2>
       ${standalone ? `<p>التطبيق مثبّت على جهازك ${icon("check-bold")}</p>`
@@ -37,7 +39,7 @@ function renderProfile() {
         : isIOS ? `<p class="small">في Safari: ${T("اضغط", "اضغطي")} زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».</p>`
         : `<p class="small">من قائمة المتصفح ${T("اختر", "اختاري")} «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</p>`}</section>`}
     <section class="card note-card"><h2 class="h3">${icon("lock")} أين يُحفظ تقدمك؟</h2>
-      ${Store.native ? `<p class="small">يُحفظ تلقائياً على هذا الجهاز، ويرجع حتى لو ${T("حذفت", "حذفتِ")} التطبيق ${T("وثبّتّه", "وثبّتّيه")} مرة ثانية على نفس الجهاز. لا يوجد حساب ولا تُرسل أي بيانات.</p>` : `<p class="small">على هذا الجهاز فقط، ${IS_APP ? "داخل التطبيق" : "داخل المتصفح"}. لا يوجد حساب ولا تُرسل أي بيانات. ${IS_APP ? `إذا ${T("حذفت", "حذفتِ")} التطبيق يضيع التقدم.` : `إذا ${T("مسحت", "مسحتِ")} بيانات المتصفح أو ${T("استخدمت", "استخدمتِ")} التصفح الخاص قد يضيع التقدم.`}</p>`}
+      ${Store.native ? `<p class="small">يُحفظ تلقائياً على هذا الجهاز، ويرجع حتى لو ${T("حذفت", "حذفتِ")} التطبيق ${T("وثبّتّه", "وثبّتّيه")} مرة ثانية على نفس الجهاز. لا يوجد حساب، ولا يُرسل شيء إلا إذا ${T("فعّلت", "فعّلتِ")} متابعة ولي الأمر.</p>` : `<p class="small">على هذا الجهاز فقط، ${IS_APP ? "داخل التطبيق" : "داخل المتصفح"}. لا يوجد حساب، ولا يُرسل شيء إلا إذا ${T("فعّلت", "فعّلتِ")} متابعة ولي الأمر. ${IS_APP ? `إذا ${T("حذفت", "حذفتِ")} التطبيق يضيع التقدم.` : `إذا ${T("مسحت", "مسحتِ")} بيانات المتصفح أو ${T("استخدمت", "استخدمتِ")} التصفح الخاص قد يضيع التقدم.`}</p>`}
       <p class="small"><b>جهاز جديد؟</b> ${T("احفظ", "احفظي")} نسخة من تقدمك كملف، ثم ${T("استعدها", "استعيديها")} على الجهاز الآخر. الاستعادة تدمج التقدم ولا تمسح شيئاً.</p>
       <div class="actions tight"><button type="button" class="btn primary sm" id="bkSave">حفظ نسخة</button><button type="button" class="btn ghost sm" id="bkLoad">استعادة نسخة</button></div>
       <p class="small"><a href="privacy.html">سياسة الخصوصية</a></p>
@@ -58,11 +60,39 @@ function renderProfile() {
     try { await navigator.clipboard.writeText(url); toast("تم نسخ الرابط. أرسله لولي أمرك"); }
     catch (e) { $("#newCodeZone").innerHTML = `<label class="field" for="plink">انسخ الرابط<input id="plink" dir="ltr" readonly value="${esc(url)}"></label>`; $("#plink").select(); }
   };
+  const shOn = $("#shareOn"), shOff = $("#shareOff"), zone = $("#shareZone");
+  if (shOn) shOn.onclick = () => {
+    zone.innerHTML = `<p class="small"><b>${T("خذ", "خذي")} موافقة ولي أمرك أولاً.</b> بعد التفعيل يُحفظ ملخص تقدمك (الصف والنجوم والوحدات وأيام التعلّم والكلمات التي تحتاج مراجعة) على خادمنا، بلا اسمك. ${T("تقدر توقفها", "تقدرين توقفينها")} متى ${T("تبي", "تبين")} ويُحذف الملخص. <a href="privacy.html">التفاصيل</a></p>
+      <div class="actions tight"><button class="btn primary sm" id="shYes">ولي أمري موافق، فعّلها</button><button class="btn ghost sm" id="shNo">إلغاء</button></div>`;
+    $("#shNo").onclick = renderProfile;
+    $("#shYes").onclick = async e => {
+      const b = e.currentTarget; b.disabled = true; b.textContent = "لحظة…";
+      const r = await Sync.enable(p);
+      if (r.ok) toast("تم تفعيل المتابعة", 2600, "check-circle");
+      if (!document.contains(b)) return;
+      if (r.ok) return renderProfile();
+      zone.innerHTML = `<p class="small bad-text">${r.error === "offline" ? "تعذّر الاتصال. " + T("تأكد", "تأكدي") + " من الإنترنت ثم " + T("جرّب", "جرّبي") + " مرة ثانية." : r.error === "slow" ? "محاولات كثيرة. " + T("جرّب", "جرّبي") + " بعد ساعة." : "المتابعة غير متاحة الآن. " + T("استخدم", "استخدمي") + " رابط التقرير."}</p>`;
+    };
+  };
+  if (shOff) shOff.onclick = () => {
+    zone.innerHTML = `<p class="small"><b>إيقاف المتابعة؟</b> يُحذف ملخصك من الخادم، ولا يصل لولي أمرك أي تحديث. تقدمك على جهازك لا يتغيّر.</p>
+      <div class="actions tight"><button class="btn danger sm" id="offYes">نعم، أوقفها</button><button class="btn ghost sm" id="offNo">إلغاء</button></div>`;
+    $("#offNo").onclick = renderProfile;
+    $("#offYes").onclick = async () => {
+      const done = Sync.disable(p); renderProfile();
+      toast((await done) ? "توقفت المتابعة وحُذف الملخص" : "توقفت المتابعة، ويُحذف الملخص عند عودة الاتصال", 3500);
+    };
+  };
   $("#newCode").onclick = () => {
     $("#newCodeZone").innerHTML = `<p class="small"><b>رمز جديد؟</b> الرمز القديم يتوقف، و${T("تحتاج", "تحتاجين")} تعطي ولي أمرك الرمز الجديد.</p>
       <div class="actions tight"><button class="btn primary sm" id="ncYes">نعم، رمز جديد</button><button class="btn ghost sm" id="ncNo">إلغاء</button></div>`;
     $("#ncNo").onclick = renderProfile;
-    $("#ncYes").onclick = () => { Store.newProfileCode(); toast("تم إنشاء رمز جديد"); renderProfile(); };
+    $("#ncYes").onclick = async () => {
+      const on = !!p.share; if (on) await Sync.disable(p);                 // الأجهزة المرتبطة بالرمز القديم تتوقف
+      Store.newProfileCode();
+      const r = on ? await Sync.enable(p) : { ok: true };
+      toast(r.ok ? "تم إنشاء رمز جديد" : "تم إنشاء رمز جديد، لكن تعذّر الاتصال: أعد تفعيل المتابعة", 3500); renderProfile();
+    };
   };
   const ins = $("#install"); if (ins) ins.onclick = async () => { installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; renderProfile(); };
   $("#del").onclick = () => {

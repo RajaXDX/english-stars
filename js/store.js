@@ -103,7 +103,7 @@ const Store = (() => {
   }
 
   function save() {
-    try { backend.write(JSON.stringify(data)); if (!healthy) { healthy = true; emit("storage-ok"); } }
+    try { backend.write(JSON.stringify(data)); if (!healthy) { healthy = true; emit("storage-ok"); } emit("saved"); }
     catch (e) { healthy = false; emit("storage-failed"); }
   }
   function emit(type, payload) { listeners.forEach(fn => { try { fn(type, payload); } catch (e) {} }); }
@@ -126,6 +126,7 @@ const Store = (() => {
   }
   function switchProfile(id) { if (data.profiles[id]) { data.active = id; save(); } }
   function removeProfile(id) {
+    stopShare(id);                                    // ويُحذف ملخصه من الخادم (js/sync.js)
     delete data.profiles[id];
     data.parent.links = data.parent.links.filter(x => x !== id);
     if (data.active === id) data.active = Object.keys(data.profiles)[0] || null;
@@ -135,6 +136,14 @@ const Store = (() => {
 
   /* ---------------- ولي الأمر ----------------
      يربط ولي الأمر ملف الطالب برمزه الظاهر في «ملفي». */
+  /* متابعة ولي الأمر من جهاز آخر: الإرسال في js/sync.js. stops = أسرار تنتظر الحذف من الخادم */
+  function stopShare(id) {
+    const p = data.profiles[id]; if (!p || !p.share) return;
+    (data.stops = data.stops || []).push(p.share.k); delete p.share; save();
+  }
+  const stops = () => (data.stops || []).slice();
+  function stopDone(k) { data.stops = (data.stops || []).filter(x => x !== k); save(); }
+  function recode(id) { const p = data.profiles[id]; if (p) { p.code = newCode(); save(); } }
   function setMode(m) { data.mode = m === "parent" ? "parent" : "student"; save(); }
   function setParentName(n) { data.parent.name = n; save(); }
   function linkByCode(code) {
@@ -271,10 +280,11 @@ const Store = (() => {
   const int = (x, max) => Math.max(0, Math.min(max, Math.floor(Number(x)) || 0));
   const UNIT_RE = /^g\d{1,2}-\w{1,12}$/, WORD_RE = /^g\d{1,2}\|\w{1,12}\|[^<>]{1,80}$/, DAY_RE = /^\d{4}-\d\d-\d\d$/, NOW_MAX = 4e12;
   const pick = (o, re, fn) => { const r = {}; if (isObj(o)) for (const k of Object.keys(o).slice(0, 6000)) if (re.test(k)) { const v = fn(o[k]); if (v !== undefined) r[k] = v; } return r; };
+  const withShare = (fields, share) => { const p = blankProfile(fields); if (share) p.share = share; return p; };
   function cleanProfile(x) {
     if (!isObj(x) || !/^p\w{4,30}$/.test(x.id) || !/^[mf]$/.test(x.gender) || !/^g([1-9]|1[0-2])$/.test(x.grade)) return null;
     const st = isObj(x.stats) ? x.stats : {}, l = x.last;
-    return blankProfile({
+    return withShare({
       id: x.id, code: /^[A-Z0-9]{6}$/.test(x.code) ? x.code : newCode(), name: String(x.name || "").slice(0, 20), gender: x.gender, grade: x.grade,
       lang: /^[a-z]{2}$/.test(x.lang) ? x.lang : "en", created: int(x.created, NOW_MAX) || Date.now(),
       last: isObj(l) && [l.grade, l.unit, l.step].every(v => v === undefined || /^\w{1,16}$/.test(v)) ? { grade: l.grade, unit: l.unit, step: l.step, at: int(l.at, NOW_MAX) } : null,
@@ -286,7 +296,7 @@ const Store = (() => {
       badges: pick(x.badges, /^[a-z]\w{1,11}$/, v => int(v, NOW_MAX) || undefined),
       stats: { answers: int(st.answers, 1e7), correct: int(st.correct, 1e7), reviewed: int(st.reviewed, 1e7), weeksMet: int(st.weeksMet, 9999) },
       weekMet: DAY_RE.test(x.weekMet) ? x.weekMet : ""
-    });
+    }, isObj(x.share) && /^[0-9a-f]{64}$/.test(x.share.k) ? { k: x.share.k, at: 0, parents: 0, sig: "" } : null);
   }
   function mergeProfile(a, b) {
     for (const k in b.stars) { const s = a.stars[k] = a.stars[k] || {}; for (const act in b.stars[k]) s[act] = Math.max(s[act] || 0, b.stars[k][act]); }
@@ -301,6 +311,7 @@ const Store = (() => {
     for (const k in b.stats) a.stats[k] = Math.max(a.stats[k] || 0, b.stats[k]);
     if (b.weekMet > (a.weekMet || "")) a.weekMet = b.weekMet;
     if (!a.name) a.name = b.name;
+    if (!a.share && b.share) a.share = b.share;
     if (b.last && (!a.last || b.last.at > a.last.at)) a.last = b.last;
     pruneDays(a);
   }
@@ -335,6 +346,7 @@ const Store = (() => {
     profile: P, profiles: () => Object.values(data.profiles),
     createProfile, switchProfile, removeProfile, updateProfile,
     get mode() { return data.mode; }, setMode, get parent() { return data.parent; }, setParentName,
+    stopShare, stops, stopDone, recode,
     linkByCode, unlink, newProfileCode, viewAs, saveSnap, removeSnap,
     linked: () => data.parent.links.map(id => data.profiles[id]).filter(Boolean),
     setStars, getStars, unitStars, totalStars,
